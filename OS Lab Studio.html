@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OS Lab Studio</title>
+<meta name="claude:search" content="OS Lab Studio is an interactive Operating Systems simulator for students. Run CPU scheduling (FCFS, SJF, Priority, Round Robin) and page replacement (FIFO, LRU, Optimal) step by step with Gantt charts, frame tables and algorithm comparisons. Styled like a lab bench with graph-paper grid. Similar to an OS algorithm visualizer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f3f5f2;--fg:#14211c;--mut:#5b6b64;--card:#fff;--line:#cfd8d3;--acc:#0b7a68;--acc2:#c2410c;--hit:#d7f0e4;--miss:#fbe0d4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1714;--fg:#e4eee9;--mut:#8da39a;--card:#16211d;--line:#2a3b35;--acc:#3ed1b4;--acc2:#ff9a62;--hit:#173a2e;--miss:#40231a}}
+:root[data-theme="dark"]{--bg:#0f1714;--fg:#e4eee9;--mut:#8da39a;--card:#16211d;--line:#2a3b35;--acc:#3ed1b4;--acc2:#ff9a62;--hit:#173a2e;--miss:#40231a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 "Familjen Grotesk",system-ui,sans-serif;
+background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:28px 28px;background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;background:var(--bg);opacity:.86;z-index:-1}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px 8px;max-width:1080px;margin:auto}
+h1{font-size:1.6rem;margin:0;letter-spacing:-.02em}
+h1 span{color:var(--acc)}
+.sub{color:var(--mut);margin:0;font-size:.9rem}
+nav{display:flex;gap:6px;padding:8px 20px;max-width:1080px;margin:auto;overflow-x:auto}
+nav button{white-space:nowrap}
+button,select,input{font:inherit;color:var(--fg)}
+button{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.on{background:var(--acc);color:var(--bg);border-color:var(--acc);font-weight:600}
+button.pri{background:var(--acc);color:var(--bg);border-color:var(--acc);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+main{max-width:1080px;margin:auto;padding:8px 20px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 10px;font-size:1.1rem}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+label{color:var(--mut);font-size:.85rem}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+input[type=number]{width:70px}
+input.wide{width:min(100%,360px)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:.9rem}
+th,td{border:1px solid var(--line);padding:5px 9px;text-align:center}
+th{color:var(--mut);font-weight:600}
+.tape{display:flex;min-height:46px;border:1px solid var(--line);border-radius:6px;overflow:hidden;min-width:520px}
+.seg{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:.85rem;position:relative;border-right:1px solid rgba(255,255,255,.35);animation:pop .25s}
+.seg.idle{background:repeating-linear-gradient(45deg,var(--line) 0 6px,transparent 6px 12px);color:var(--mut)}
+@keyframes pop{from{transform:scaleY(.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){.seg{animation:none}}
+.ticks{display:flex;min-width:520px;font-size:.75rem;color:var(--mut)}
+.ticks div{position:relative}
+.ticks span{position:absolute;left:-4px}
+.stat{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px}
+.stat b{font-size:1.3rem;color:var(--acc)}
+.bar{display:flex;align-items:center;gap:8px;margin:5px 0}
+.bar i{display:block;height:16px;background:var(--acc);border-radius:3px;min-width:2px}
+.bar.best i{background:var(--acc2)}
+.hit{background:var(--hit)}.miss{background:var(--miss)}
+.fr td{font-weight:600;min-width:34px}
+.todo{color:var(--mut)}
+.board{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.col{border:1px dashed var(--line);border-radius:8px;padding:8px;min-height:120px}
+.col h3{margin:0 0 6px;font-size:.85rem;color:var(--mut)}
+.chip{display:block;width:100%;margin:4px 0;text-align:left}
+.chip.on{outline:2px solid var(--acc2)}
+.log{margin:8px 0 0;padding-left:18px;color:var(--mut);font-size:.9rem}
+.ok{color:var(--acc);font-weight:700}.bad{color:var(--acc2);font-weight:700}
+.mx td input{width:52px}
+.slots{display:flex;gap:6px;margin:10px 0}
+.opt{display:block;width:100%;text-align:left;margin:6px 0}
+.opt.right{background:var(--hit);border-color:var(--acc)}
+.opt.wrong{background:var(--miss);border-color:var(--acc2)}
+.dgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:10px 0}
+.blk{border:1px solid var(--line);border-radius:5px;text-align:center;padding:6px 0;font-size:.8rem;min-height:34px;color:#fff}
+.blk.free{color:var(--mut)}.blk.sys{background:var(--line);color:var(--mut)}
+.blk.ix{outline:2px solid var(--acc2)}
+.slot{width:54px;height:54px;border:2px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.slot.full{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+svg text{fill:var(--fg);font-family:inherit}
+@media (max-width:700px){.board{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){h1{font-size:1.3rem}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>OS Lab <span>Studio</span></h1><p class="sub">Run an algorithm, step through it, then compare.</p></div>
+  <button id="theme" aria-label="Toggle theme">Theme</button>
+</header>
+<nav id="nav" aria-label="Modules"></nav>
+<main id="view"></main>
+<script>
+var COLORS=["#0b7a68","#c2410c","#4f46e5","#b45309","#be185d","#0369a1","#4d7c0f","#7e22ce"];
+function el(h){var d=document.createElement("div");d.innerHTML=h;return d.firstElementChild}
+function $(s,r){return (r||document).querySelector(s)}
+
+/* ---------- CPU scheduling engine ---------- */
+function schedule(alg,list,Q){
+  var P=list.map(function(p){return {id:p.id,at:p.at,bt:p.bt,pr:p.pr}}).sort(function(a,b){return a.at-b.at||a.id-b.id});
+  var n=P.length,t=0,segs=[],ct={};
+  function push(id,s,e){var l=segs[segs.length-1];if(l&&l.id===id&&l.e===s)l.e=e;else segs.push({id:id,s:s,e:e})}
+  if(alg==="RR"){
+    var rem={},q=[],i=0,done=0;P.forEach(function(p){rem[p.id]=p.bt});
+    var add=function(){while(i<n&&P[i].at<=t)q.push(P[i++])};
+    add();
+    while(done<n){
+      if(!q.length){push(-1,t,P[i].at);t=P[i].at;add();continue}
+      var p=q.shift(),r=Math.min(Q,rem[p.id]);push(p.id,t,t+r);t+=r;rem[p.id]-=r;add();
+      if(rem[p.id]>0)q.push(p);else{ct[p.id]=t;done++}
+    }
+  }else{
+    var d={},c=0;
+    while(c<n){
+      var rd=P.filter(function(p){return !d[p.id]&&p.at<=t});
+      if(!rd.length){var nx=Math.min.apply(null,P.filter(function(p){return !d[p.id]}).map(function(p){return p.at}));push(-1,t,nx);t=nx;continue}
+      rd.sort(function(a,b){
+        var k=alg==="SJF"?a.bt-b.bt:alg==="PRIORITY"?a.pr-b.pr:0;
+        return k||a.at-b.at||a.id-b.id});
+      var s=rd[0];push(s.id,t,t+s.bt);t+=s.bt;ct[s.id]=t;d[s.id]=1;c++;
+    }
+  }
+  var rows=P.map(function(p){var tat=ct[p.id]-p.at;return {id:p.id,at:p.at,bt:p.bt,pr:p.pr,ct:ct[p.id],tat:tat,wt:tat-p.bt}}).sort(function(a,b){return a.id-b.id});
+  var avg=function(k){return rows.reduce(function(a,r){return a+r[k]},0)/n};
+  return {segs:segs,rows:rows,wt:avg("wt"),tat:avg("tat")};
+}
+
+/* ---------- Page replacement engine ---------- */
+function pageRep(alg,refs,F){
+  var fr=[],load={},last={},steps=[],faults=0;
+  refs.forEach(function(p,i){
+    var hit=fr.indexOf(p)>-1,out=null;
+    if(!hit){
+      faults++;
+      if(fr.length<F){fr.push(p)}
+      else{
+        var v=0;
+        if(alg==="FIFO"){v=fr.reduce(function(b,x,j){return load[x]<load[fr[b]]?j:b},0)}
+        else if(alg==="LRU"){v=fr.reduce(function(b,x,j){return last[x]<last[fr[b]]?j:b},0)}
+        else{
+          var far=-1;fr.forEach(function(x,j){var nx=refs.indexOf(x,i+1);if(nx<0)nx=1e9;if(nx>far){far=nx;v=j}});
+        }
+        out=fr[v];fr[v]=p;
+      }
+      load[p]=i;
+    }
+    last[p]=i;
+    steps.push({p:p,hit:hit,out:out,fr:fr.slice()});
+  });
+  return {steps:steps,faults:faults,ratio:(refs.length-faults)/refs.length};
+}
+
+/* ---------- Modules ---------- */
+var MODS=[];
+function mod(id,name,render){MODS.push({id:id,name:name,render:render})}
+
+mod("cpu","CPU Scheduling",function(root){
+  var procs=[{id:1,at:0,bt:5,pr:2},{id:2,at:1,bt:3,pr:1},{id:3,at:2,bt:8,pr:4},{id:4,at:3,bt:6,pr:3}];
+  var shown=0,res=null;
+  root.innerHTML='<div class="card"><h2>Processes</h2><div class="scroll"><table id="pt"></table></div>'+
+  '<div class="row"><button id="add">Add process</button><button id="del">Remove last</button></div>'+
+  '<div class="row"><label>Algorithm <select id="alg"><option value="FCFS">FCFS</option><option value="SJF">SJF (non-preemptive)</option><option value="PRIORITY">Priority (lower number first)</option><option value="RR">Round Robin</option></select></label>'+
+  '<label id="ql" hidden>Quantum <input id="q" type="number" min="1" value="2"></label>'+
+  '<button class="pri" id="run">Run</button><button id="step" disabled>Step</button><button id="all" disabled>Show all</button></div></div>'+
+  '<div class="card"><h2>Timeline</h2><div id="out"><p class="todo">Choose an algorithm and press Run.</p></div></div>'+
+  '<div class="card"><h2>Compare all algorithms</h2><div class="row"><button id="cmp">Compare</button></div><div id="cmpout"></div></div>';
+  function draw(){
+    var h='<tr><th>PID</th><th>Arrival</th><th>Burst</th><th>Priority</th></tr>';
+    procs.forEach(function(p,i){h+='<tr><td>P'+p.id+'</td>'+["at","bt","pr"].map(function(k){return '<td><input type="number" min="'+(k==="bt"?1:0)+'" data-i="'+i+'" data-k="'+k+'" value="'+p[k]+'" aria-label="P'+p.id+' '+k+'"></td>'}).join("")+'</tr>'});
+    $("#pt",root).innerHTML=h;
+  }
+  draw();
+  root.addEventListener("input",function(e){var t=e.target;if(t.dataset.i!==undefined){procs[+t.dataset.i][t.dataset.k]=Math.max(+t.min,+t.value||0)}});
+  $("#add",root).onclick=function(){if(procs.length<8){procs.push({id:procs.length+1,at:0,bt:4,pr:procs.length+1});draw()}};
+  $("#del",root).onclick=function(){if(procs.length>1){procs.pop();draw()}};
+  $("#alg",root).onchange=function(){$("#ql",root).hidden=this.value!=="RR"};
+  function q(){return Math.max(1,+$("#q",root).value||1)}
+  function render(){
+    var out=$("#out",root),T=res.segs[res.segs.length-1].e,h='<div class="scroll"><div class="tape">';
+    res.segs.slice(0,shown).forEach(function(s){
+      var w=(s.e-s.s)/T*100;
+      h+=s.id<0?'<div class="seg idle" style="width:'+w+'%">idle</div>':'<div class="seg" style="width:'+w+'%;background:'+COLORS[(s.id-1)%8]+'">P'+s.id+'</div>';
+    });
+    h+='</div><div class="ticks">';
+    res.segs.slice(0,shown).forEach(function(s){h+='<div style="width:'+(s.e-s.s)/T*100+'%"><span>'+s.s+'</span></div>'});
+    h+='</div></div>';
+    if(shown>=res.segs.length){
+      h+='<p class="sub">Finished at time '+T+'.</p><div class="scroll"><table><tr><th>PID</th><th>Arrival</th><th>Burst</th><th>Completion</th><th>Turnaround</th><th>Waiting</th></tr>'+
+      res.rows.map(function(r){return '<tr><td>P'+r.id+'</td><td>'+r.at+'</td><td>'+r.bt+'</td><td>'+r.ct+'</td><td>'+r.tat+'</td><td>'+r.wt+'</td></tr>'}).join("")+'</table></div>'+
+      '<div class="stat"><div>Average waiting<br><b>'+res.wt.toFixed(2)+'</b></div><div>Average turnaround<br><b>'+res.tat.toFixed(2)+'</b></div></div>';
+    }else h+='<p class="sub">Showing '+shown+' of '+res.segs.length+' blocks. Press Step to continue.</p>';
+    out.innerHTML=h;
+    $("#step",root).disabled=$("#all",root).disabled=shown>=res.segs.length;
+  }
+  $("#run",root).onclick=function(){res=schedule($("#alg",root).value,procs,q());shown=1;render()};
+  $("#step",root).onclick=function(){shown++;render()};
+  $("#all",root).onclick=function(){shown=res.segs.length;render()};
+  $("#cmp",root).onclick=function(){
+    var A=[["FCFS","FCFS"],["SJF","SJF"],["PRIORITY","Priority"],["RR","Round Robin (q="+q()+")"]],R=A.map(function(a){return [a[1],schedule(a[0],procs,q())]});
+    var best=Math.min.apply(null,R.map(function(r){return r[1].wt})),mx=Math.max.apply(null,R.map(function(r){return r[1].wt}))||1;
+    $("#cmpout",root).innerHTML='<p class="sub">Average waiting time (shorter is better)</p>'+R.map(function(r){
+      return '<div class="bar'+(r[1].wt===best?' best':'')+'"><span style="width:140px">'+r[0]+'</span><i style="width:'+(r[1].wt/mx*55+2)+'%"></i><b>'+r[1].wt.toFixed(2)+'</b><span class="sub">TAT '+r[1].tat.toFixed(2)+'</span></div>'}).join("");
+  };
+});
+
+mod("mem","Page Replacement",function(root){
+  var shown=0,res=null,refs=[];
+  root.innerHTML='<div class="card"><h2>Reference string</h2><div class="row"><input id="rs" class="wide" value="7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1" aria-label="Reference string"></div>'+
+  '<div class="row"><label>Frames <input id="fn" type="number" min="1" max="8" value="3"></label>'+
+  '<label>Algorithm <select id="alg"><option value="FIFO">FIFO</option><option value="LRU">LRU</option><option value="OPT">Optimal</option></select></label>'+
+  '<button class="pri" id="run">Run</button><button id="step" disabled>Step</button><button id="all" disabled>Show all</button></div></div>'+
+  '<div class="card"><h2>Frames over time</h2><div id="out"><p class="todo">Enter a reference string and press Run.</p></div></div>'+
+  '<div class="card"><h2>Compare FIFO, LRU and Optimal</h2><div class="row"><button id="cmp">Compare</button></div><div id="cmpout"></div></div>';
+  function inputs(){
+    refs=$("#rs",root).value.trim().split(/[\s,]+/).map(Number).filter(function(x){return !isNaN(x)});
+    return Math.min(8,Math.max(1,+$("#fn",root).value||3));
+  }
+  function render(F){
+    var S=res.steps.slice(0,shown),h='<div class="scroll"><table><tr><th>Page</th>'+S.map(function(s){return '<td class="'+(s.hit?'hit':'miss')+'"><b>'+s.p+'</b></td>'}).join("")+'</tr>';
+    for(var r=0;r<F;r++)h+='<tr class="fr"><th>F'+(r+1)+'</th>'+S.map(function(s){return '<td>'+(s.fr[r]===undefined?"":s.fr[r])+'</td>'}).join("")+'</tr>';
+    h+='<tr><th>Result</th>'+S.map(function(s){return '<td class="'+(s.hit?'hit':'miss')+'">'+(s.hit?'hit':'miss')+'</td>'}).join("")+'</tr></table></div>';
+    var f=S.filter(function(s){return !s.hit}).length;
+    h+='<div class="stat"><div>Page faults<br><b>'+f+'</b></div><div>Hits<br><b>'+(S.length-f)+'</b></div>'+(shown>=refs.length?'<div>Hit ratio<br><b>'+(res.ratio*100).toFixed(1)+'%</b></div>':'')+'</div>';
+    var last=S[S.length-1];
+    if(last&&last.out!==null)h+='<p class="sub">Last step evicted page '+last.out+' to load page '+last.p+'.</p>';
+    $("#out",root).innerHTML=h;
+    $("#step",root).disabled=$("#all",root).disabled=shown>=refs.length;
+  }
+  $("#run",root).onclick=function(){var F=inputs();if(!refs.length)return;res=pageRep($("#alg",root).value,refs,F);shown=1;render(F)};
+  $("#step",root).onclick=function(){shown++;render(inputs())};
+  $("#all",root).onclick=function(){shown=refs.length;render(inputs())};
+  $("#cmp",root).onclick=function(){
+    var F=inputs();if(!refs.length)return;
+    var R=[["FIFO","FIFO"],["LRU","LRU"],["OPT","Optimal"]].map(function(a){return [a[1],pageRep(a[0],refs,F)]});
+    var best=Math.min.apply(null,R.map(function(r){return r[1].faults})),mx=Math.max.apply(null,R.map(function(r){return r[1].faults}))||1;
+    $("#cmpout",root).innerHTML='<p class="sub">Page faults for '+refs.length+' references with '+F+' frames</p>'+R.map(function(r){
+      return '<div class="bar'+(r[1].faults===best?' best':'')+'"><span style="width:90px">'+r[0]+'</span><i style="width:'+(r[1].faults/mx*55+2)+'%"></i><b>'+r[1].faults+'</b><span class="sub">'+(r[1].ratio*100).toFixed(1)+'% hits</span></div>'}).join("");
+  };
+});
+
+mod("proc","Process Management",function(root){
+  var ST=["New","Ready","Running","Waiting","Terminated"],ps=[],sel=0,log=[];
+  var T={New:[["Admit","Ready"]],Ready:[["Dispatch to CPU","Running"]],Running:[["Time slice ends","Ready"],["Wait for I/O","Waiting"],["Exit","Terminated"]],Waiting:[["I/O completes","Ready"]],Terminated:[]};
+  root.innerHTML='<div class="card"><h2>Process states</h2><div class="row"><button class="pri" id="nw">Create process</button><span class="sub">Select a process, then pick a legal transition.</span></div><div id="bd"></div><div id="act" class="row"></div></div><div class="card"><h2>Event log</h2><ol class="log" id="lg" reversed></ol></div>';
+  function say(m){log.unshift(m);log=log.slice(0,10)}
+  function draw(){
+    $("#bd",root).innerHTML='<div class="board">'+ST.map(function(s){return '<div class="col"><h3>'+s+'</h3>'+ps.filter(function(p){return p.s===s}).map(function(p){return '<button class="chip'+(p.id===sel?' on':'')+'" data-p="'+p.id+'" style="border-left:5px solid '+COLORS[(p.id-1)%8]+'">P'+p.id+'</button>'}).join("")+'</div>'}).join("")+'</div>';
+    var p=ps.filter(function(x){return x.id===sel})[0],busy=ps.some(function(x){return x.s==="Running"}),a="";
+    if(p){a='<span>P'+p.id+' is <b>'+p.s+'</b>.</span>'+T[p.s].map(function(t){var off=t[1]==="Running"&&busy;return '<button data-to="'+t[1]+'" data-l="'+t[0]+'"'+(off?' disabled title="The CPU is busy"':'')+'>'+t[0]+'</button>'}).join("");
+      if(!T[p.s].length)a+='<span class="sub">No further transitions.</span>';
+      else if(p.s==="Ready"&&busy)a+='<span class="sub">The single CPU is busy. Move the running process first.</span>'}
+    $("#act",root).innerHTML=a||'<span class="sub">No process selected.</span>';
+    $("#lg",root).innerHTML=log.map(function(l){return '<li>'+l+'</li>'}).join("")||'<li>Nothing yet.</li>';
+  }
+  root.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b)return;
+    if(b.dataset.p){sel=+b.dataset.p;draw()}
+    else if(b.dataset.to){var p=ps.filter(function(x){return x.id===sel})[0];say('P'+p.id+': '+b.dataset.l+' ('+p.s+' to '+b.dataset.to+')');p.s=b.dataset.to;draw()}
+  });
+  $("#nw",root).onclick=function(){if(ps.length>=8)return;var id=ps.length+1;ps.push({id:id,s:"New"});sel=id;say('P'+id+' created (New)');draw()};
+  draw();
+});
+
+mod("dead","Deadlock",function(root){
+  var A=[[0,1,0],[2,0,0],[3,0,2],[2,1,1],[0,0,2]],M=[[7,5,3],[3,2,2],[9,0,2],[2,2,2],[4,3,3]],V=[3,3,2],mode="bank";
+  function cell(m,i,r,v){return '<td><input type="number" min="0" data-m="'+m+'" data-i="'+i+'" data-r="'+r+'" value="'+v+'"></td>'}
+  function draw(){
+    var b=mode==="bank",h='<table class="mx"><tr><th rowspan="2">Process</th><th colspan="3">Allocation</th><th colspan="3">'+(b?'Max claim':'Current request')+'</th></tr><tr>'+['A','B','C','A','B','C'].map(function(x){return '<th>'+x+'</th>'}).join("")+'</tr>';
+    A.forEach(function(row,i){h+='<tr><th>P'+i+'</th>'+row.map(function(v,r){return cell("A",i,r,v)}).join("")+M[i].map(function(v,r){return cell("M",i,r,v)}).join("")+'</tr>'});
+    h+='</table><div class="row"><label>Available</label>'+V.map(function(v,r){return '<input type="number" min="0" data-m="V" data-r="'+r+'" value="'+v+'" aria-label="Available '+'ABC'[r]+'">'}).join("")+'</div>';
+    $("#mx",root).innerHTML=h;
+    $("#rq",root).hidden=!b;
+  }
+  root.innerHTML='<div class="card"><h2>Resource tables</h2><div class="row"><label>Mode <select id="md"><option value="bank">Banker\u2019s Algorithm (safety check)</option><option value="det">Deadlock detection</option></select></label><button class="pri" id="go">Run</button></div><div class="scroll" id="mx"></div></div><div class="card"><h2>Result</h2><div id="res"><p class="todo">Press Run to check the state.</p></div></div><div class="card" id="rq"><h2>Resource request</h2><div class="row"><label>Process <select id="rp">'+A.map(function(x,i){return '<option value="'+i+'">P'+i+'</option>'}).join("")+'</select></label><label>Request</label>'+[0,1,2].map(function(r){return '<input type="number" min="0" id="q'+r+'" value="'+[1,0,2][r]+'" aria-label="Request '+'ABC'[r]+'">'}).join("")+'<button id="rb">Check request</button></div><div id="rr"></div></div>';
+  root.addEventListener("input",function(e){var t=e.target,d=t.dataset;if(!d.m)return;var v=Math.max(0,+t.value||0);if(d.m==="V")V[+d.r]=v;else(d.m==="A"?A:M)[+d.i][+d.r]=v});
+  $("#md",root).onchange=function(){mode=this.value;draw();$("#res",root).innerHTML='<p class="todo">Press Run to check the state.</p>'};
+  function check(Al,N,W){
+    var w=W.slice(),f=Al.map(function(){return false}),seq=[],st=[];
+    for(var k=0;k<Al.length;k++){
+      var i=-1;for(var j=0;j<Al.length;j++)if(!f[j]&&N[j].every(function(x,r){return x<=w[r]})){i=j;break}
+      if(i<0)break;
+      var bf=w.slice();w=w.map(function(x,r){return x+Al[i][r]});f[i]=true;seq.push(i);st.push({i:i,n:N[i],bf:bf,af:w.slice()});
+    }
+    return {ok:seq.length===Al.length,seq:seq,st:st,stuck:f.map(function(x,i){return x?-1:i}).filter(function(i){return i>=0})};
+  }
+  function need(){return mode==="bank"?M.map(function(row,i){return row.map(function(x,r){return Math.max(0,x-A[i][r])})}):M}
+  function fmt(v){return '['+v.join(", ")+']'}
+  $("#go",root).onclick=function(){
+    var b=mode==="bank",N=need(),c=check(A,N,V),h='';
+    if(b)h+='<p class="sub">Need = Max claim minus Allocation</p><div class="scroll"><table><tr><th>Process</th><th>Need</th></tr>'+N.map(function(n,i){return '<tr><td>P'+i+'</td><td>'+fmt(n)+'</td></tr>'}).join("")+'</table></div>';
+    h+='<ol>'+c.st.map(function(s){return '<li>P'+s.i+' wants '+fmt(s.n)+', which fits in work '+fmt(s.bf)+'. It finishes and releases its resources. Work becomes '+fmt(s.af)+'.</li>'}).join("")+'</ol>';
+    if(c.ok)h+='<p class="ok">'+(b?'Safe state. Safe sequence: ':'No deadlock. Completion order: ')+c.seq.map(function(i){return 'P'+i}).join(" \u2192 ")+'</p>';
+    else h+='<p class="bad">'+(b?'Unsafe state. ':'Deadlock detected. ')+'These processes cannot proceed: '+c.stuck.map(function(i){return 'P'+i}).join(", ")+'.</p>';
+    $("#res",root).innerHTML=h;
+  };
+  $("#rb",root).onclick=function(){
+    var p=+$("#rp",root).value,q=[0,1,2].map(function(r){return Math.max(0,+$("#q"+r,root).value||0)}),N=need(),m='';
+    if(!q.every(function(x,r){return x<=N[p][r]}))m='<p class="bad">Denied. P'+p+' asks for more than its remaining need '+fmt(N[p])+'.</p>';
+    else if(!q.every(function(x,r){return x<=V[r]}))m='<p class="bad">P'+p+' must wait. The request '+fmt(q)+' exceeds available '+fmt(V)+'.</p>';
+    else{
+      var A2=A.map(function(x,i){return i===p?x.map(function(y,r){return y+q[r]}):x}),N2=N.map(function(x,i){return i===p?x.map(function(y,r){return y-q[r]}):x}),V2=V.map(function(x,r){return x-q[r]}),c=check(A2,N2,V2);
+      m=c.ok?'<p class="ok">Granted. The state after granting is safe: '+c.seq.map(function(i){return 'P'+i}).join(" \u2192 ")+'.</p>':'<p class="bad">Denied. Granting this request would leave the system in an unsafe state.</p>';
+    }
+    $("#rr",root).innerHTML=m;
+  };
+  draw();
+});
+
+mod('sync','Synchronization',function(root){
+  var sub='pc',timer=null,pc,rw,dp;
+  function rs(){pc={buf:[],n:0,log:[]};rw={a:[],id:0,log:[]};dp={s:[0,1,2,3,4].map(function(){return 'think'}),f:[-1,-1,-1,-1,-1],mode:'naive',dead:false,log:[]}}
+  rs();
+  function say(o,m){o.log.unshift(m);o.log=o.log.slice(0,6)}
+  function stop(){if(timer){clearInterval(timer);timer=null}}
+  function logH(o){return '<ol class="log">'+(o.log.map(function(l){return '<li>'+l+'</li>'}).join('')||'<li>Nothing yet.</li>')+'</ol>'}
+  function ctl(){return '<button data-act="auto">Auto: '+(timer?'on':'off')+'</button><button data-act="reset">Reset</button>'}
+  /* producer-consumer */
+  function prod(){if(pc.buf.length>=5)return say(pc,'Producer blocks on wait(empty): the buffer is full.');pc.buf.push(++pc.n);say(pc,'Producer adds item '+pc.n+'.')}
+  function cons(){if(!pc.buf.length)return say(pc,'Consumer blocks on wait(full): the buffer is empty.');say(pc,'Consumer removes item '+pc.buf.shift()+'.')}
+  function vPC(){var s='';for(var i=0;i<5;i++)s+='<div class="slot'+(i<pc.buf.length?' full':'')+'">'+(pc.buf[i]||'')+'</div>';
+    return '<div class="row"><button class="pri" data-act="prod">Produce</button><button data-act="cons">Consume</button>'+ctl()+'</div><div class="slots">'+s+'</div><div class="stat"><div>empty<br><b>'+(5-pc.buf.length)+'</b></div><div>full<br><b>'+pc.buf.length+'</b></div><div>mutex<br><b>1</b></div></div>'+logH(pc)}
+  /* reader-writer */
+  function grant(){var a=rw.a,w=a.some(function(x){return x.t==='W'&&x.s==='in'}),r=a.some(function(x){return x.t==='R'&&x.s==='in'});
+    a.forEach(function(x){if(x.t==='R'&&x.s==='wait'&&!w){x.s='in';r=true;say(rw,'R'+x.id+' starts reading.')}});
+    a.forEach(function(x){if(x.t==='W'&&x.s==='wait'&&!w&&!r&&!a.some(function(y){return y.t==='R'&&y.s==='wait'})){x.s='in';w=true;say(rw,'W'+x.id+' starts writing alone.')}})}
+  function arrive(t){var x={id:++rw.id,t:t,s:'wait'};rw.a.push(x);say(rw,t+x.id+' arrives.');grant()}
+  function leave(id){rw.a=rw.a.filter(function(x){if(x.id===id){say(rw,x.t+x.id+' finishes.');return false}return true});grant()}
+  function vRW(){var h=rw.a.map(function(x){var on=x.s==='in';return '<button class="chip" data-act="fin" data-id="'+x.id+'" style="width:auto;display:inline-block;'+(on?'background:var(--acc);color:var(--bg)':'')+'"'+(on?'':' disabled')+'>'+x.t+x.id+(on?' (in, click to finish)':' (waiting)')+'</button> '}).join('');
+    return '<div class="row"><button class="pri" data-act="addR">Add reader</button><button data-act="addW">Add writer</button>'+ctl()+'</div><div>'+(h||'<p class="todo">No processes yet. Add a reader or a writer.</p>')+'</div><p class="sub">Readers can share the data. A writer needs it alone. Readers are preferred, so a writer waits while any reader is waiting.</p>'+logH(rw)}
+  /* dining philosophers */
+  function ord(i){var a=i,b=(i+1)%5;return dp.mode==='naive'?[a,b]:[Math.min(a,b),Math.max(a,b)]}
+  function nxt(i){return ord(i).filter(function(f){return dp.f[f]!==i})[0]}
+  function dstep(){if(dp.dead)return;var el=[];
+    for(var i=0;i<5;i++){if(dp.s[i]!=='hungry')el.push(i);else if(dp.f[nxt(i)]===-1)el.push(i)}
+    if(!el.length){dp.dead=true;stop();say(dp,'Deadlock: every philosopher holds one fork and waits for another.');return}
+    var p=el[0|Math.random()*el.length],s=dp.s[p];
+    if(s==='think'){dp.s[p]='hungry';say(dp,'P'+p+' gets hungry.')}
+    else if(s==='eat'){dp.f=dp.f.map(function(h){return h===p?-1:h});dp.s[p]='think';say(dp,'P'+p+' puts both forks down.')}
+    else{var f=nxt(p);dp.f[f]=p;say(dp,'P'+p+' picks up fork '+f+'.');if(nxt(p)===undefined){dp.s[p]='eat';say(dp,'P'+p+' has both forks and eats.')}}}
+  function rush(){for(var i=0;i<5;i++)dp.s[i]='hungry';for(i=0;i<5;i++){var f=nxt(i);if(f!==undefined&&dp.f[f]===-1)dp.f[f]=i}say(dp,'Everyone gets hungry and grabs a first fork if free. Press Step.')}
+  function vDP(){var pos=function(a,r){var t=(a-90)*Math.PI/180;return [160+r*Math.cos(t),160+r*Math.sin(t)]},sv='',i;
+    for(i=0;i<5;i++){var p=pos(72*i+36,78),h=dp.f[i];
+      if(h>=0){var q=pos(72*h,110);sv+='<line x1="'+p[0]+'" y1="'+p[1]+'" x2="'+q[0]+'" y2="'+q[1]+'" style="stroke:var(--acc2);stroke-width:3"/>'}
+      sv+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="12" style="fill:var(--card);stroke:var(--fg)"/><text x="'+p[0]+'" y="'+(p[1]+4)+'" text-anchor="middle" font-size="11">F'+i+'</text>'}
+    for(i=0;i<5;i++){var c=pos(72*i,110),s=dp.s[i],fl=s==='eat'?'var(--acc)':s==='hungry'?'var(--acc2)':'var(--card)';
+      sv+='<circle cx="'+c[0]+'" cy="'+c[1]+'" r="26" style="fill:'+fl+';stroke:var(--fg)"/><text x="'+c[0]+'" y="'+(c[1]+5)+'" text-anchor="middle" font-weight="700">P'+i+'</text>'}
+    return '<div class="row"><button data-act="mn" class="'+(dp.mode==='naive'?'on':'')+'">Naive: left fork first</button><button data-act="mo" class="'+(dp.mode==='ordered'?'on':'')+'">Ordered: lower fork first</button></div><div class="row"><button class="pri" data-act="dstep">Step</button><button data-act="rush">Everyone gets hungry</button>'+ctl()+'</div>'+
+      '<svg viewBox="0 0 320 320" width="320" style="max-width:100%" role="img" aria-label="Five philosophers around a table">'+sv+'</svg>'+
+      '<p class="sub">Green is eating, orange is hungry, plain is thinking. A line shows who holds a fork.</p>'+(dp.dead?'<p class="bad">Deadlock. Switch to Ordered mode and try again.</p>':'')+logH(dp)}
+  function draw(){
+    var tabs=[['pc','Producer-Consumer'],['rw','Reader-Writer'],['dp','Dining Philosophers']].map(function(t){return '<button data-sub="'+t[0]+'" class="'+(sub===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('');
+    root.innerHTML='<div class="card"><div class="row">'+tabs+'</div>'+(sub==='pc'?vPC():sub==='rw'?vRW():vDP())+'</div>';
+  }
+  function tick(){
+    if(!root.isConnected){stop();return}
+    if(sub==='pc'){Math.random()<.5?prod():cons()}
+    else if(sub==='rw'){var n=rw.a.filter(function(x){return x.s==='in'});if(n.length&&(Math.random()<.5||rw.a.length>=6))leave(n[0|Math.random()*n.length].id);else arrive(Math.random()<.7?'R':'W')}
+    else dstep();
+    draw();
+  }
+  root.addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b||b.disabled)return;
+    if(b.dataset.sub){sub=b.dataset.sub;stop();draw();return}
+    var a=b.dataset.act;
+    if(a==='auto'){if(timer)stop();else timer=setInterval(tick,900)}
+    else if(a==='reset'){var m=dp.mode;stop();rs();dp.mode=m}
+    else if(a==='prod')prod();else if(a==='cons')cons();
+    else if(a==='addR')arrive('R');else if(a==='addW')arrive('W');
+    else if(a==='fin')leave(+b.dataset.id);
+    else if(a==='dstep')dstep();else if(a==='rush')rush();
+    else if(a==='mn'||a==='mo'){stop();rs();dp.mode=a==='mn'?'naive':'ordered'}
+    draw();
+  });
+  draw();
+});
+
+mod('disk','Disk and Files',function(root){
+  var sub='ds',D={reqs:'98 183 37 122 14 124 65 67',head:53,size:200,dir:'up',alg:'FCFS',out:'',cmp:''};
+  var F={m:'contiguous',name:'report',size:4,msg:''};
+  var SYS=[2,3,7,8,12,13,14,20,25];
+  function fReset(){F.blocks=[];for(var i=0;i<32;i++)F.blocks.push(SYS.indexOf(i)>-1?-1:0);F.files=[];F.nid=0;F.msg=''}
+  fReset();
+  function nums(){return D.reqs.split(/[\s,]+/).map(Number).filter(function(x){return !isNaN(x)&&x>=0}).map(function(x){return Math.min(x,D.size-1)})}
+  function route(alg,reqs,head,size,dir){
+    var p=[head],cur=head,left=reqs.slice(),total=0;
+    function go(x){total+=Math.abs(x-cur);cur=x;p.push(x)}
+    var up=reqs.filter(function(x){return x>=head}).sort(function(a,b){return a-b}),lo=reqs.filter(function(x){return x<head}).sort(function(a,b){return a-b});
+    if(alg==='FCFS')reqs.forEach(go);
+    else if(alg==='SSTF'){while(left.length){var k=0;left.forEach(function(x,i){if(Math.abs(x-cur)<Math.abs(left[k]-cur))k=i});go(left.splice(k,1)[0])}}
+    else if(alg==='SCAN'){if(dir==='up'){up.forEach(go);go(size-1);lo.reverse().forEach(go)}else{lo.reverse().forEach(go);go(0);up.forEach(go)}}
+    else{if(dir==='up'){up.forEach(go);go(size-1);go(0);lo.forEach(go)}else{lo.reverse().forEach(go);go(0);go(size-1);up.reverse().forEach(go)}}
+    return {p:p,total:total};
+  }
+  function chart(r){
+    var st=22,H=30+st*r.p.length,sv='',pts=[];
+    r.p.forEach(function(v,i){var x=20+v/(D.size-1)*480,y=20+st*i;pts.push(x+','+y);sv+='<circle cx="'+x+'" cy="'+y+'" r="4" style="fill:var(--acc2)"/><text x="'+(x+7)+'" y="'+(y+4)+'" font-size="11">'+v+'</text>'});
+    return '<div class="scroll"><svg viewBox="0 0 540 '+H+'" width="540" role="img" aria-label="Head movement over time"><polyline points="'+pts.join(' ')+'" style="fill:none;stroke:var(--acc);stroke-width:2"/>'+sv+'</svg></div>';
+  }
+  function opts(list,cur){return list.map(function(o){return '<option'+(o===cur?' selected':'')+'>'+o+'</option>'}).join('')}
+  function vDS(){
+    return '<div class="row"><label>Requests <input id="rq" class="wide" value="'+D.reqs+'"></label></div><div class="row"><label>Head <input id="hd" type="number" min="0" value="'+D.head+'"></label><label>Cylinders <input id="sz" type="number" min="10" value="'+D.size+'"></label><label>Direction <select id="dr">'+opts(['up','down'],D.dir)+'</select></label><label>Algorithm <select id="al">'+opts(['FCFS','SSTF','SCAN','C-SCAN'],D.alg)+'</select></label></div>'+
+      '<div class="row"><button class="pri" data-act="run">Run</button><button data-act="cmp">Compare all</button></div><div>'+(D.out||'<p class="todo">Press Run to see the head movement.</p>')+'</div><div>'+D.cmp+'</div>';
+  }
+  function free(){return F.blocks.map(function(b,i){return b===0?i:-1}).filter(function(i){return i>=0})}
+  function addFile(){
+    var n=Math.max(1,Math.min(16,+F.size||1)),fr=free(),got=null;
+    if(F.m==='contiguous'){for(var i=0;i+n<=32&&!got;i++){var ok=true;for(var j=0;j<n;j++)if(F.blocks[i+j]!==0){ok=false;break}if(ok){got=[];for(j=0;j<n;j++)got.push(i+j)}}
+      if(!got){F.msg=fr.length>=n?'External fragmentation: '+fr.length+' blocks are free, but no run of '+n+' is contiguous.':'Not enough free blocks.';return}}
+    else{var need=F.m==='indexed'?n+1:n;if(fr.length<need){F.msg='Not enough free blocks.';return}got=fr.slice(0,need)}
+    var id=++F.nid;got.forEach(function(b){F.blocks[b]=id});
+    F.files.push({id:id,name:F.name||'file'+id,size:n,b:got});F.msg='Stored '+(F.name||'file'+id)+'.';
+  }
+  function where(f){return F.m==='contiguous'?'blocks '+f.b[0]+' to '+f.b[f.b.length-1]:F.m==='linked'?f.b.join(' \u2192 ')+' \u2192 end':'index block '+f.b[0]+' points to '+f.b.slice(1).join(', ')}
+  function vFA(){
+    var ms=['contiguous','linked','indexed'].map(function(m){return '<button data-act="fm" data-m="'+m+'" class="'+(F.m===m?'on':'')+'">'+m+'</button>'}).join('');
+    var g=F.blocks.map(function(b,i){
+      if(b===0)return '<div class="blk free">'+i+'</div>';
+      if(b===-1)return '<div class="blk sys">'+i+'</div>';
+      var f=F.files.filter(function(x){return x.id===b})[0];
+      return '<div class="blk'+(F.m==='indexed'&&f.b[0]===i?' ix':'')+'" style="background:'+COLORS[(b-1)%8]+'" title="'+f.name+'">'+i+'</div>'}).join('');
+    var fl=F.files.map(function(f){return '<tr><td>'+f.name+'</td><td>'+f.size+'</td><td style="text-align:left">'+where(f)+'</td><td><button data-act="fd" data-id="'+f.id+'">Delete</button></td></tr>'}).join('');
+    return '<div class="row">'+ms+'<button data-act="fr">Reset disk</button></div><div class="row"><label>File name <input id="fn" value="'+F.name+'"></label><label>Size in blocks <input id="fs" type="number" min="1" max="16" value="'+F.size+'"></label><button class="pri" data-act="fa">Add file</button></div>'+
+      '<p class="'+(/^Stored/.test(F.msg)?'ok':'bad')+'">'+F.msg+'</p><div class="dgrid">'+g+'</div><p class="sub">Grey blocks belong to the system. Indexed files use one extra block as the index (outlined).</p>'+
+      (fl?'<div class="scroll"><table><tr><th>File</th><th>Blocks</th><th>Location</th><th></th></tr>'+fl+'</table></div>':'');
+  }
+  function draw(){
+    var tabs=[['ds','Disk Scheduling'],['fa','File Allocation']].map(function(t){return '<button data-sub="'+t[0]+'" class="'+(sub===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('');
+    root.innerHTML='<div class="card"><div class="row">'+tabs+'</div>'+(sub==='ds'?vDS():vFA())+'</div>';
+  }
+  root.addEventListener('input',function(e){var t=e.target,v=t.value;
+    if(t.id==='rq')D.reqs=v;else if(t.id==='hd')D.head=Math.max(0,+v||0);else if(t.id==='sz')D.size=Math.max(10,+v||200);else if(t.id==='dr')D.dir=v;else if(t.id==='al')D.alg=v;else if(t.id==='fn')F.name=v;else if(t.id==='fs')F.size=+v});
+  root.addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;var a=b.dataset.act;
+    if(b.dataset.sub)sub=b.dataset.sub;
+    else if(a==='run'){var q=nums();if(!q.length)return;var h=Math.min(D.head,D.size-1),r=route(D.alg.replace('-',''),q,h,D.size,D.dir);D.out='<p class="sub">Service order: '+r.p.slice(1).join(', ')+'</p>'+chart(r)+'<div class="stat"><div>Total head movement<br><b>'+r.total+'</b></div><div>Average per request<br><b>'+(r.total/q.length).toFixed(1)+'</b></div></div>'}
+    else if(a==='cmp'){var q2=nums();if(!q2.length)return;var h2=Math.min(D.head,D.size-1),R=['FCFS','SSTF','SCAN','CSCAN'].map(function(x){return [x==='CSCAN'?'C-SCAN':x,route(x,q2,h2,D.size,D.dir).total]}),mn=Math.min.apply(null,R.map(function(r){return r[1]})),mx=Math.max.apply(null,R.map(function(r){return r[1]}))||1;
+      D.cmp='<p class="sub">Total head movement in cylinders. C-SCAN counts the return jump.</p>'+R.map(function(r){return '<div class="bar'+(r[1]===mn?' best':'')+'"><span style="width:90px">'+r[0]+'</span><i style="width:'+(r[1]/mx*55+2)+'%"></i><b>'+r[1]+'</b></div>'}).join('')}
+    else if(a==='fm'){F.m=b.dataset.m;fReset()}
+    else if(a==='fr')fReset();
+    else if(a==='fa')addFile();
+    else if(a==='fd'){var id=+b.dataset.id;F.blocks=F.blocks.map(function(x){return x===id?0:x});F.files=F.files.filter(function(f){return f.id!==id});F.msg='Deleted. Free blocks are now scattered.'}
+    else return;
+    draw();
+  });
+  draw();
+});
+
+mod('quiz','Quiz Arena',function(root){
+  var BANK=[
+    ['Which CPU scheduling algorithm can starve long processes?',['FCFS','SJF','Round Robin','None of them'],1,'SJF always prefers short jobs, so a long job can wait forever if short ones keep arriving.'],
+    ['Round Robin with a very large time quantum behaves like which algorithm?',['FCFS','SJF','Priority','LRU'],0,'If the quantum is longer than every burst, each process runs to completion in arrival order.'],
+    ['Belady\u2019s anomaly (more frames, more faults) can occur with which algorithm?',['LRU','Optimal','FIFO','All of them'],2,'FIFO is not a stack algorithm, so adding frames can increase faults.'],
+    ['Why is the Optimal page replacement algorithm not used in real systems?',['It is too slow to run','It needs knowledge of future references','It uses too much memory','It causes deadlock'],1,'It evicts the page used farthest in the future, which the OS cannot know. It is used as a benchmark.'],
+    ['Which is NOT listed as a necessary condition for deadlock?',['Mutual exclusion','Hold and wait','Preemption','Circular wait'],2,'The condition is no preemption. Allowing preemption removes one of the four conditions.'],
+    ['In the Banker\u2019s Algorithm, Need is calculated as:',['Allocation minus Max','Max minus Allocation','Available minus Max','Max plus Allocation'],1,'Need is what a process may still request: Max claim minus what it already holds.'],
+    ['What should a binary semaphore used as a mutex be initialised to?',['0','1','2','-1'],1,'A value of 1 means the critical section is free for one process.'],
+    ['A running process requests disk I/O. Which state does it enter?',['Ready','Terminated','Waiting','New'],2,'It blocks in the Waiting state until the I/O completes, then returns to Ready.'],
+    ['Which disk scheduling algorithm is also called the elevator algorithm?',['FCFS','SSTF','SCAN','C-SCAN'],2,'SCAN sweeps in one direction to the end, then reverses, like an elevator.'],
+    ['Which file allocation method suffers from external fragmentation?',['Contiguous','Linked','Indexed','All equally'],0,'Contiguous files need an unbroken run of blocks, and free space gets split into small gaps.'],
+    ['How does ordering resources help the Dining Philosophers problem?',['It adds more forks','It breaks circular wait','It removes mutual exclusion','It lets forks be shared'],1,'If everyone picks the lower-numbered fork first, a cycle of waiting cannot form.'],
+    ['Which Round Robin setting gives the best response for interactive users?',['Infinite quantum','A small quantum, with low switching overhead','Quantum of zero','Sort by burst only'],1,'A small quantum gives quick turns, but too small wastes time on context switches.']
+  ];
+  var qs,i,score,done;
+  function start(){qs=BANK.slice().sort(function(){return Math.random()-.5}).slice(0,8);i=0;score=0;done=false;draw()}
+  function draw(){
+    if(i>=qs.length){
+      var msg=score>=7?'Excellent. You know your OS basics.':score>=5?'Good work. Review the topics you missed in the simulators.':'Keep practising with the simulators, then try again.';
+      root.innerHTML='<div class="card"><h2>Quiz complete</h2><div class="stat"><div>Score<br><b>'+score+' / '+qs.length+'</b></div></div><p>'+msg+'</p><button class="pri" data-act="again">Play again</button></div>';return}
+    var q=qs[i];
+    root.innerHTML='<div class="card"><p class="sub">Question '+(i+1)+' of '+qs.length+'. Score: '+score+'</p><h2>'+q[0]+'</h2>'+q[1].map(function(o,k){return '<button class="opt" data-k="'+k+'">'+o+'</button>'}).join('')+'<div id="fb"></div></div>';
+    done=false;
+  }
+  root.addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;
+    if(b.dataset.act==='again'){start();return}
+    if(b.dataset.act==='next'){i++;draw();return}
+    if(b.dataset.k===undefined||done)return;
+    done=true;var q=qs[i],k=+b.dataset.k,ok=k===q[2];if(ok)score++;
+    Array.prototype.forEach.call(root.querySelectorAll('.opt'),function(o,n){o.disabled=true;if(n===q[2])o.classList.add('right');else if(n===k)o.classList.add('wrong')});
+    $('#fb',root).innerHTML='<p class="'+(ok?'ok':'bad')+'">'+(ok?'Correct.':'Not quite.')+'</p><p>'+q[3]+'</p><button class="pri" data-act="next">'+(i+1<qs.length?'Next question':'See score')+'</button>';
+  });
+  start();
+});
+
+[].forEach(function(m){
+  mod(m[0],m[1],function(root){root.innerHTML='<div class="card"><h2>'+m[1]+'</h2><p class="todo">This module is coming in the next part of the build.</p></div>'});
+});
+
+/* ---------- Shell ---------- */
+var nav=$("#nav"),view=$("#view");
+function open(id){
+  var m=MODS.filter(function(x){return x.id===id})[0];
+  Array.prototype.forEach.call(nav.children,function(b){b.classList.toggle("on",b.dataset.id===id)});
+  view.innerHTML="";m.render(view);
+  try{location.hash=id}catch(e){}
+}
+MODS.forEach(function(m){var b=el('<button data-id="'+m.id+'">'+m.name+'</button>');b.onclick=function(){open(m.id)};nav.appendChild(b)});
+$("#theme").onclick=function(){
+  var r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
+  r.dataset.theme=dark?"light":"dark";
+};
+function fromHash(){var h=location.hash.slice(1);open(MODS.some(function(m){return m.id===h})?h:"cpu")}
+window.addEventListener("hashchange",fromHash);fromHash();
+</script>
+</body>
+</html>
